@@ -1,4 +1,6 @@
+import importlib
 import os
+import pkgutil
 import sqlite3
 
 from flask import Flask, jsonify, render_template
@@ -18,17 +20,48 @@ def create_app(test_config=None):
     from . import db
     db.init_app(app)
 
+    nav = register_features(app)
+
+    @app.context_processor
+    def inject_nav():
+        return {"nav_items": nav, "nav_endpoints": {item["endpoint"] for item in nav},
+                "app_version": app.config["APP_VERSION"]}
+
     @app.route("/")
     def index():
-        return render_template("index.html", version=app.config["APP_VERSION"])
+        return render_template("index.html", features=nav)
 
     @app.route("/health")
     def health():
         try:
             db.get_db().execute("SELECT 1")
-            status = "ok"
         except sqlite3.Error:
             return jsonify(status="db_error"), 500
-        return jsonify(status=status, version=app.config["APP_VERSION"])
+        return jsonify(status="ok", version=app.config["APP_VERSION"])
 
     return app
+
+
+def register_features(app):
+    """Register every module in app/features that exposes a Flask blueprint called `bp`.
+
+    Each team member adds one module here, so adding a feature never requires editing a shared file.
+    """
+    from . import features
+
+    nav = []
+    for info in sorted(pkgutil.iter_modules(features.__path__), key=lambda m: m.name):
+        module = importlib.import_module(f"{features.__name__}.{info.name}")
+        bp = getattr(module, "bp", None)
+        if bp is None:
+            continue
+        app.register_blueprint(bp)
+        nav.append({
+            "label": getattr(module, "NAV_LABEL", bp.name.title()),
+            "endpoint": getattr(module, "NAV_ENDPOINT", f"{bp.name}.index"),
+            "owner": getattr(module, "OWNER", ""),
+            "summary": getattr(module, "SUMMARY", ""),
+            "order": getattr(module, "NAV_ORDER", 99),
+        })
+    nav.sort(key=lambda item: item["order"])
+    return nav

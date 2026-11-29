@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ABC University student records: registration, subjects, marks and attendance.">
+  <meta name="theme-color" content="#1e4d3a">
+  <title>{% block title %}Student Records{% endblock %} | ABC University</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 6v9c0 7.5 5 12.6 12 15 7-2.4 12-7.5 12-15V6z' fill='%231e4d3a'/%3E%3Cpath d='M11 22l5-13 5 13M12.8 17.5h6.4' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/public-sans-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="mark" href="{{ url_for('index') }}">
+        <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 2 4 6v9c0 7.5 5 12.6 12 15 7-2.4 12-7.5 12-15V6z" fill="#f2f6f3"/>
+          <path d="M11 22l5-13 5 13M12.8 17.5h6.4" stroke="#1e4d3a" stroke-width="2" fill="none"/>
+        </svg>
+        <span class="mark-name">ABC University<small>Student Records</small></span>
+      </a>
+      <nav aria-label="Modules">
+        <ul>
+          <li><a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Overview</a></li>
+          {% for item in nav_items %}
+            <li><a href="{{ url_for(item.endpoint) }}"
+                   {% if request.blueprint == item.endpoint.split('.')[0] %}aria-current="page"{% endif %}>{{ item.label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <p class="sidebar-foot">Build {{ app_version[:7] }}</p>
+    </aside>
+
+    <main id="main">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
