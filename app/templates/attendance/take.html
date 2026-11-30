@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} attendance{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div>
+      <h1><span class="sid">{{ subject.code }}</span> {{ subject.name }}</h1>
+      <p class="lede">Register for {{ class_date }}. Everyone starts as present; change anyone who was late or absent, then save.
+        Saving again for the same date corrects the earlier register.</p>
+    </div>
+    <div class="actions"><a class="btn btn-quiet" href="{{ url_for('attendance.report', code=subject.code) }}">View report</a></div>
+  </header>
+
+  <form method="post">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Student</th><th scope="col">Status</th></tr></thead>
+        <tbody>
+          {% for s in students %}
+            <tr>
+              <td><span class="sid">{{ s.student_no }}</span> {{ s.full_name }}</td>
+              <td>
+                <div class="status-picker" role="radiogroup" aria-label="Status for {{ s.full_name }}">
+                  {% for st in statuses %}
+                    <label><input type="radio" name="status_{{ s.id }}" value="{{ st }}"
+                           {{ 'checked' if existing.get(s.id, 'present') == st }}><span>{{ st|capitalize }}</span></label>
+                  {% endfor %}
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td class="empty" colspan="2">No students are enrolled in this subject's programme.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if students %}
+      <div class="form-actions after">
+        <button type="submit">Save attendance</button>
+        <a class="btn btn-quiet" href="{{ url_for('attendance.index') }}">Cancel</a>
+      </div>
+    {% endif %}
+  </form>
+{% endblock %}
