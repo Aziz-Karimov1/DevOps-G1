@@ -13,6 +13,21 @@ pytest -v
 flake8 .
 ```
 
+## Logins and roles
+
+| Username | Role | Can do |
+|---|---|---|
+| `admin` | Registry staff | Everything |
+| `lecturer` | Lecturer | View students, enter marks, take attendance |
+| `tp070001` to `tp070024` | Student | See and register for their own subjects, see their own results |
+
+All demo accounts use `Demo@2026`, shown on the login page. Set a `DEMO_PASSWORD` environment variable to change it
+and hide the demo panel. Registering a new student creates their login with a one-time temporary password.
+
+Access rules live in `app/auth.py`. A new page is admin-only until it is added to the lists there.
+`SECRET_KEY` signs the login sessions and is set in the Beanstalk environment properties. Without it, the app creates a
+random key when the container starts.
+
 ## Team workflow (GitHub flow)
 
 1. `git checkout main && git pull`
@@ -78,5 +93,6 @@ instances stop when it ends). So:
 - No staging environment or production approval gate: every merge goes straight to the live environment.
 - No code-quality/security scanning (SonarCloud, Trivy, Dependabot).
 - SQLite lives inside the container, so data resets on every redeploy. Production would use RDS.
+- The site runs on plain HTTP, so logins are not encrypted in transit. Production needs HTTPS on a load balancer.
 - No monitoring beyond EB basic health and a single smoke test; no automated rollback.
 - Short-lived Learner Lab credentials stored as static secrets instead of OIDC role federation.
