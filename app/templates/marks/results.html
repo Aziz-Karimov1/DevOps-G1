@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ student.student_no }} results{% endblock %}
+{% block content %}
+  <section class="record-head" aria-label="Student record">
+    <span class="sid">{{ student.student_no }}</span>
+    <h1 class="record-name">{{ student.full_name }}</h1>
+    <ul class="record-facts">
+      <li>GPA <strong>{{ '%.2f'|format(gpa) if gpa is not none else 'not available yet' }}</strong></li>
+      <li>{{ rows|length }} {{ 'subject' if rows|length == 1 else 'subjects' }} graded</li>
+    </ul>
+  </section>
+
+  <h2>Examination results</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Subject</th><th scope="col" class="num">Credits</th><th scope="col" class="num">Total</th><th scope="col">Grade</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td class="sid">{{ r.subject_code }}</td><td>{{ r.subject_name }}</td><td class="num">{{ r.credit_hours }}</td>
+            <td class="num">{{ r.total }}</td><td>{{ r.grade }}</td>
+            <td><span class="tag {{ 'pass' if r.total >= pass_mark else 'fail' }}">{{ 'Pass' if r.total >= pass_mark else 'Fail' }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td class="empty" colspan="6">No results yet. Results appear here once a lecturer saves marks.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">GPA is weighted by credit hours. Pass mark is {{ pass_mark }}.</p>
+  <p class="after"><a class="btn btn-quiet" href="{{ url_for('marks.index') }}">Back to marks</a></p>
+{% endblock %}

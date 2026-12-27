@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} marks{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div>
+      <h1><span class="sid">{{ subject.code }}</span> {{ subject.name }}</h1>
+      <p class="lede">Total is 50% coursework and 50% exam. Pass mark is {{ pass_mark }}. Saving marks for a student who already has them replaces the old marks.</p>
+    </div>
+  </header>
+
+  {% if errors %}
+    <div class="error-summary" role="alert">
+      <p>Fix {{ 'this' if errors|length == 1 else 'these' }} before saving:</p>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form class="panel panel-pad" method="post" novalidate>
+    <fieldset>
+      <legend>Enter marks</legend>
+      <div class="form-grid">
+        <label class="field wide"><span>Student</span>
+          <select name="student_id" required>
+            <option value="">Choose a student</option>
+            {% for s in students %}
+              <option value="{{ s.id }}" {{ 'selected' if form.get('student_id') == s.id|string }}>{{ s.student_no }}, {{ s.full_name }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">Only students in the {{ subject.course_code }} programme are listed</span>
+        </label>
+        <label class="field"><span>Coursework mark</span>
+          <input name="coursework" type="number" inputmode="decimal" step="0.1" min="0" max="100" value="{{ form.get('coursework', '') }}" required>
+          <span class="hint">0 to 100</span>
+        </label>
+        <label class="field"><span>Exam mark</span>
+          <input name="exam" type="number" inputmode="decimal" step="0.1" min="0" max="100" value="{{ form.get('exam', '') }}" required>
+          <span class="hint">0 to 100</span>
+        </label>
+        <label class="field wide"><span>Lecturer</span>
+          <input name="lecturer" value="{{ form.get('lecturer', '') }}" autocomplete="name" required>
+        </label>
+      </div>
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit">Save marks</button>
+      <a class="btn btn-quiet" href="{{ url_for('marks.index') }}">Back to subjects</a>
+    </div>
+  </form>
+
+  <h2>Marks entered for {{ subject.code }}</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Student</th><th scope="col" class="num">Coursework</th><th scope="col" class="num">Exam</th><th scope="col" class="num">Total</th><th scope="col">Grade</th><th scope="col">Lecturer</th></tr></thead>
+      <tbody>
+        {% for m in submitted %}
+          <tr>
+            <td><span class="sid">{{ m.student_no }}</span> {{ m.full_name }}</td>
+            <td class="num">{{ m.coursework }}</td><td class="num">{{ m.exam }}</td><td class="num"><strong>{{ m.total }}</strong></td>
+            <td><span class="tag {{ 'pass' if m.total >= pass_mark else 'fail' }}">{{ m.grade }}</span></td>
+            <td>{{ m.lecturer }}</td>
+          </tr>
+        {% else %}
+          <tr><td class="empty" colspan="6">No marks entered for this subject yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
