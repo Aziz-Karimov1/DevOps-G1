@@ -45,11 +45,12 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
-      image: ${{ steps.meta.outputs.image }}
+      # Tag only: GitHub blanks any job output containing a secret, and IMAGE_NAME includes DOCKERHUB_USERNAME
+      tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - id: meta
-        run: echo "image=${IMAGE_NAME}:${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -61,7 +62,7 @@ jobs:
           push: true
           build-args: APP_VERSION=${{ github.sha }}
           tags: |
-            ${{ steps.meta.outputs.image }}
+            ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
             ${{ env.IMAGE_NAME }}:latest
 
   deploy:
@@ -81,8 +82,11 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Package Dockerrun.aws.json
+        env:
+          IMAGE_TAG: ${{ needs.build-push.outputs.tag }}
         run: |
-          sed "s|__IMAGE__|${{ needs.build-push.outputs.image }}|" deploy/Dockerrun.aws.json.template > Dockerrun.aws.json
+          test -n "$IMAGE_TAG" || { echo "No image tag from build job"; exit 1; }
+          sed "s|__IMAGE__|${IMAGE_NAME}:${IMAGE_TAG}|" deploy/Dockerrun.aws.json.template > Dockerrun.aws.json
           cat Dockerrun.aws.json
           zip deploy.zip Dockerrun.aws.json
 
