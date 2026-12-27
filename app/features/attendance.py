@@ -110,4 +110,6 @@ def report(code):
         rows.append({"student": s, "classes": len(statuses), "absent": statuses.count("absent"),
                      "late": statuses.count("late"), "rate": rate,
                      "at_risk": rate is not None and rate < MIN_ATTENDANCE_PCT})
-    return render_template("attendance/report.html", subject=subject, rows=rows, minimum=MIN_ATTENDANCE_PCT)
+    at_risk_count = sum(1 for r in rows if r["at_risk"])
+    return render_template("attendance/report.html", subject=subject, rows=rows,
+                           minimum=MIN_ATTENDANCE_PCT, at_risk_count=at_risk_count)

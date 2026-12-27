@@ -5,6 +5,9 @@
     <div>
       <h1><span class="sid">{{ subject.code }}</span> attendance</h1>
       <p class="lede">{{ subject.name }}. Students need at least {{ minimum }}% attendance. Late arrivals count as attended.</p>
+            {% if at_risk_count %}
+        <p class="tag fail">{{ at_risk_count }} student(s) below {{ minimum }}%</p>
+      {% endif %}
     </div>
     <div class="actions"><a class="btn" href="{{ url_for('attendance.index') }}">Take attendance</a></div>
   </header>
