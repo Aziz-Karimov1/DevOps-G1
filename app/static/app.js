@@ -70,3 +70,10 @@ if (nowLine) {
     nowLine.style.left = `${(100 * (at - first)) / (last - first)}%`;
   }, 30000);
 }
+
+// Ask before an action that removes something.
+document.querySelectorAll("[data-confirm]").forEach((form) => {
+  form.addEventListener("submit", (event) => {
+    if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+  });
+});

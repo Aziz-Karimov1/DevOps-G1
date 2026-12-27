@@ -1,7 +1,7 @@
 """Course and subject registration (Iftiak)."""
 import re
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from app.db import get_db
 
@@ -30,6 +30,15 @@ def check_registration(student, subject, registered_codes, current_credits):
     return None
 
 
+def check_drop(subject, role):
+    """Business rules for dropping one subject. Returns an error message, or None if allowed."""
+    if subject["graded"]:
+        return f"{subject['code']} already has a mark, so it can't be dropped."
+    if role == "student" and subject["attended"]:
+        return f"{subject['code']} classes have started. Ask an administrator to drop it."
+    return None
+
+
 def get_student_or_404(student_id):
     row = get_db().execute("SELECT * FROM students WHERE id = ?", (student_id,)).fetchone()
     if row is None:
@@ -46,7 +55,12 @@ def semester_arg():
 
 def registered_subjects(student_id, semester):
     return get_db().execute(
-        "SELECT e.id, s.code, s.name, s.credit_hours, e.registered_at FROM enrolments e "
+        "SELECT e.id, s.code, s.name, s.credit_hours, e.registered_at, "
+        "EXISTS (SELECT 1 FROM marks m WHERE m.student_id = e.student_id "
+        "        AND m.subject_code = e.subject_code) AS graded, "
+        "EXISTS (SELECT 1 FROM attendance a WHERE a.student_id = e.student_id "
+        "        AND a.subject_code = e.subject_code) AS attended "
+        "FROM enrolments e "
         "JOIN subjects s ON s.code = e.subject_code "
         "WHERE e.student_id = ? AND e.semester = ? ORDER BY s.code",
         (student_id, semester),
@@ -84,6 +98,7 @@ def manage(student_id):
     total = sum(r["credit_hours"] for r in registered)
     return render_template("registration/manage.html", student=student, semester=semester,
                            registered=registered,
+                           locked={r["id"] for r in registered if check_drop(r, g.user["role"])},
                            available=[s for s in available if s["code"] not in registered_codes],
                            total=total, max_credits=MAX_CREDITS_PER_SEMESTER)
 
@@ -111,11 +126,13 @@ def add(student_id):
 @bp.route("/student/<int:student_id>/drop/<int:enrolment_id>", methods=("POST",))
 def drop(student_id, enrolment_id):
     semester = semester_arg()
-    db = get_db()
-    cur = db.execute("DELETE FROM enrolments WHERE id = ? AND student_id = ?", (enrolment_id, student_id))
-    db.commit()
-    if cur.rowcount:
-        flash("Subject dropped.", "success")
+    subject = next((r for r in registered_subjects(student_id, semester) if r["id"] == enrolment_id), None)
+    error = check_drop(subject, g.user["role"]) if subject else "Registration not found."
+    if error:
+        flash(error, "error")
     else:
-        flash("Registration not found.", "error")
+        db = get_db()
+        db.execute("DELETE FROM enrolments WHERE id = ?", (enrolment_id,))
+        db.commit()
+        flash(f"Dropped {subject['code']} {subject['name']}.", "success")
     return redirect(url_for("registration.manage", student_id=student_id, semester=semester))
