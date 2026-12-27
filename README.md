@@ -1,4 +1,4 @@
-# ABC University SMS (CT142-3-3-DevOps)
+# ABC University SMS (CT122-3-3-DevOps)
 
 Flask + SQLite prototype deployed through the initial pipeline (Figure 1):
 push/PR to GitHub -> GitHub Actions (lint + pytest) -> Docker image -> Docker Hub -> AWS Elastic Beanstalk.
