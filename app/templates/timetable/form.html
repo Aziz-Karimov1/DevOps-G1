@@ -8,11 +8,14 @@
     <div class="error-summary" role="alert">
       <p>This class can't be saved yet:</p>
       <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
-      {% if suggestions %}<p class="suggestion">Free rooms at this time: {% for r in suggestions %}{{ r.code }} ({{ r.capacity }} seats){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+      {% if suggestions %}
+      <div class="free-rooms"><p>Free rooms at this time</p>
+        {% for r in suggestions %}<button class="btn-quiet" type="submit" form="class-form" formaction="?use_room={{ r.code }}">Use {{ r.code }} ({{ r.capacity }} seats)</button>{% endfor %}</div>
+      {% endif %}
     </div>
   {% endif %}
 
-  <form class="panel panel-pad" method="post">
+  <form class="panel panel-pad" id="class-form" method="post">
     <fieldset><legend>Class</legend><div class="form-grid">
       <label class="field"><span>Subject</span><select name="subject_code" required><option value="">Choose a subject</option>
         {% for s in subjects %}<option value="{{ s.code }}" {{ 'selected' if s.code == data.subject_code }}>{{ s.code }} {{ s.name }}</option>{% endfor %}</select></label>

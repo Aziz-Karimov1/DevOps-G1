@@ -1,44 +1,94 @@
 {% extends "base.html" %}
+{% set can_edit = can_open('timetable.edit') %}
 {% block title %}Timetable{% endblock %}
+
+{% macro block(p) %}{% set c = p.c %}
+<li class="tt-item" id="class-{{ c.id }}" style="--lane: {{ p.lane }}; left: {{ p.left }}%; width: {{ p.width }}%">
+  <button class="tt-class {{ c.kind|lower }} prog-{{ c.course_code|lower }}" type="button" popovertarget="card-{{ c.id }}">
+    <span class="tt-code">{{ c.subject_code }}</span>
+    <span class="tt-name">{{ c.subject_name }}</span>
+    <span class="tt-room">{{ c.kind if view == 'rooms' else c.room_code }}</span>
+    <span class="tt-time">{{ c.start_min|clock }}<span class="tt-end">–{{ c.end_min|clock }}</span></span>
+    <span class="visually-hidden">{{ c.room_code if view == 'rooms' else c.kind }}</span>
+  </button>
+  <div class="tt-card prog-{{ c.course_code|lower }}" id="card-{{ c.id }}" popover>
+    <div class="tt-card-head"><p><strong>{{ c.subject_code }}</strong> {{ c.kind }}</p>
+      <button class="tt-close" type="button" popovertarget="card-{{ c.id }}" popovertargetaction="hide" aria-label="Close">{{ ui.icon('close') }}</button></div>
+    <p class="tt-card-name">{{ c.subject_name }}</p>
+    <dl>
+      <dt>Time</dt><dd>{{ days[c.weekday] }}, {{ c.start_min|clock }} to {{ c.end_min|clock }}</dd>
+      <dt>Room</dt><dd>{{ c.room_code }}, {{ c.room_name }}</dd>
+      <dt>Lecturer</dt><dd>{{ c.lecturer }}</dd>
+      {% if user.role != 'student' %}<dt>Students</dt><dd>{{ sizes.get(c.subject_code, 0) }} registered, {{ c.capacity }} seats</dd>{% endif %}
+    </dl>
+    {% if can_edit %}<a class="btn" href="{{ url_for('timetable.edit', class_id=c.id) }}">Edit class</a>{% endif %}
+  </div>
+</li>
+{% endmacro %}
+
 {% block content %}
   <header class="page-head">
     <div><h1>{{ 'My timetable' if user.role == 'student' else 'Timetable' }}</h1>
-      <p class="lede">{{ total }} {{ 'class' if total == 1 else 'classes' }} a week in semester {{ semester }}.</p></div>
-    {% if can_open('timetable.create') %}<div class="actions"><a class="btn" href="{{ url_for('timetable.create') }}">{{ ui.icon('plus') }}Add class</a></div>{% endif %}
+      <p class="lede">{{ total }} {{ 'class' if total == 1 else 'classes' }} {{ 'on ' ~ days[day] if view == 'rooms' else 'a week' }}, semester {{ semester }}</p></div>
+    <div class="actions">
+      <button class="btn-quiet" type="button" data-print hidden>{{ ui.icon('print') }}Print</button>
+      {% if can_open('timetable.create') %}<a class="btn" href="{{ url_for('timetable.create') }}">{{ ui.icon('plus') }}Add class</a>{% endif %}
+    </div>
   </header>
 
-  {% if user.role != 'student' %}
-  <form class="toolbar" method="get">
-    <label class="field"><span>Programme</span><select name="course"><option value="">All programmes</option>
-      {% for c in courses %}<option value="{{ c.code }}" {{ 'selected' if c.code == course }}>{{ c.name }}</option>{% endfor %}</select></label>
-    <label class="field"><span>Room</span><select name="room"><option value="">All rooms</option>
-      {% for r in rooms %}<option value="{{ r.code }}" {{ 'selected' if r.code == room }}>{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
-    <label class="field"><span>Lecturer</span><select name="lecturer"><option value="0">All lecturers</option>
-      {% for l in lecturers %}<option value="{{ l.id }}" {{ 'selected' if l.id == lecturer }}>{{ l.full_name }}</option>{% endfor %}</select></label>
-    <button type="submit">Show</button>
-    {% if course or room or lecturer %}<a class="btn btn-quiet" href="{{ url_for('timetable.index') }}">Clear</a>{% endif %}
-  </form>
+  {% if coming %}
+  <section class="tt-next prog-{{ coming.course_code|lower }}" aria-label="Next class">
+    <p class="tt-next-when">{{ 'On now' if coming_now else coming_day }}<strong>{{ coming.start_min|clock }}</strong></p>
+    <p class="tt-next-what"><strong>{{ coming.subject_name }}</strong>{{ coming.kind }} with {{ coming.lecturer }}, until {{ coming.end_min|clock }}</p>
+    <p class="tt-next-where"><strong>{{ coming.room_code }}</strong>{{ coming.room_name }}</p>
+  </section>
   {% endif %}
 
-  {% if total %}
-  <div class="week">
-    <div class="week-hours" aria-hidden="true"><div class="week-day-name"></div><div class="week-body">{% for h in hours %}<span>{{ h|clock }}</span>{% endfor %}</div></div>
-    {% for day in days %}
-    <section class="week-day" aria-label="{{ day.name }}">
-      <h2 class="week-day-name">{{ day.name }}</h2>
-      <div class="week-body">
-        {% for p in day.classes %}{% set c = p.c %}
-          <{{ 'a href=' ~ url_for('timetable.edit', class_id=c.id) if can_open('timetable.edit') else 'div' }} class="slot prog-{{ c.course_code|lower }} {{ 'short' if c.end_min - c.start_min <= 60 }}" style="top: {{ p.top }}%; height: {{ p.height }}%; left: {{ p.left }}%; width: {{ p.width }}%"
-             title="{{ c.subject_code }} {{ c.subject_name }}, {{ c.kind|lower }} with {{ c.lecturer }}">
-            <strong>{{ c.subject_code }}</strong><span class="slot-time">{{ c.start_min|clock }} to {{ c.end_min|clock }}</span>
-            <span class="slot-name">{{ c.subject_name }}</span><span class="slot-room">{{ c.kind }}, {{ c.room_code }}</span>
-          </{{ 'a' if can_open('timetable.edit') else 'div' }}>
-        {% else %}<p class="week-free">No classes</p>{% endfor %}
+  {% if user.role != 'student' %}
+  <div class="tt-tools">
+    <nav class="tabs" aria-label="Timetable view">
+      <a href="{{ url_for('timetable.index') }}" {% if view == 'week' %}aria-current="true"{% endif %}>Week</a>
+      <a href="{{ url_for('timetable.index', view='rooms') }}" {% if view == 'rooms' %}aria-current="true"{% endif %}>Rooms</a>
+    </nav>
+    {% if view == 'rooms' %}
+    <nav class="tabs" aria-label="Day">
+      {% for d in days %}<a href="{{ url_for('timetable.index', view='rooms', day=loop.index0) }}" {% if loop.index0 == day %}aria-current="true"{% endif %}>{{ d }}</a>{% endfor %}
+    </nav>
+    {% else %}
+    <nav class="tabs" aria-label="Programme">
+      <a href="{{ url_for('timetable.index', room=room or none, lecturer=lecturer or none) }}" {% if not course %}aria-current="true"{% endif %}>All</a>
+      {% for c in courses %}<a class="prog-{{ c.code|lower }}" href="{{ url_for('timetable.index', course=c.code, room=room or none, lecturer=lecturer or none) }}" {% if c.code == course %}aria-current="true"{% endif %}><i></i>{{ c.name|replace('BSc (Hons) ', '') }}</a>{% endfor %}
+    </nav>
+    <form class="tt-filter" method="get" data-autosubmit>
+      {% if course %}<input type="hidden" name="course" value="{{ course }}">{% endif %}
+      <select name="lecturer" aria-label="Lecturer"><option value="0">All lecturers</option>
+        {% for l in lecturers %}<option value="{{ l.id }}" {{ 'selected' if l.id == lecturer }}>{{ l.full_name }}</option>{% endfor %}</select>
+      <select name="room" aria-label="Room"><option value="">All rooms</option>
+        {% for r in rooms %}<option value="{{ r.code }}" {{ 'selected' if r.code == room }}>{{ r.code }}, {{ r.name }}</option>{% endfor %}</select>
+      <button class="btn-quiet" type="submit">Show</button>
+      {% if room or lecturer %}<a href="{{ url_for('timetable.index', course=course or none) }}">Clear</a>{% endif %}
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if total or view == 'rooms' %}
+  <div class="tt {{ view }}" style="--hours: {{ hours|length }}">
+    <div class="tt-axis" aria-hidden="true"><span></span><div>{% for h in hours %}<span>{{ h|clock }}</span>{% endfor %}</div></div>
+    {% for row in rows %}
+    <section class="tt-row {{ 'today' if row.is_today and view == 'week' }}" style="--lanes: {{ row.lanes }}">
+      <h2 class="tt-label">{{ row.title }}<small>{% if row.note %}{{ row.note }}{% elif row.is_today %}Today{% endif %}</small></h2>
+      <div class="tt-track">
+        {% if can_open('timetable.create') %}<div class="tt-gaps">{% for h in hours %}<a href="{{ url_for('timetable.create', weekday=row.weekday, start=h, room=row.room or none) }}" tabindex="-1" title="Add a class on {{ days[row.weekday] }} at {{ h|clock }}{{ ' in ' ~ row.room if row.room }}">{{ ui.icon('plus') }}</a>{% endfor %}</div>{% endif %}
+        {% if row.blocks %}<ol>{% for p in row.blocks %}{{ block(p) }}{% endfor %}</ol>{% else %}<p class="tt-free">{{ 'Free all day' if view == 'rooms' else 'No classes' }}</p>{% endif %}
+        {% if row.is_today and first <= minute < last %}<div class="tt-now" data-minute="{{ minute }}" data-first="{{ first }}" data-last="{{ last }}" style="left: {{ (100 * (minute - first) / (last - first))|round(2) }}%"></div>{% endif %}
       </div>
     </section>
     {% endfor %}
   </div>
+  <p class="tt-legend">{% for k in kinds %}<span><i class="{{ k|lower }}"></i>{{ k }}</span>{% endfor %}
+    <span class="tt-hint">Select a class for its details{{ ', or an empty space to add one' if can_open('timetable.create') }}.</span></p>
   {% else %}
-  <div class="panel panel-pad empty-note">{% if user.role == 'student' %}None of your subjects have classes yet. <a href="{{ url_for('registration.index') }}">Check your registered subjects</a>.{% else %}No classes match. Clear the filters or add a class.{% endif %}</div>
+  <div class="panel panel-pad empty-note">{% if user.role == 'student' %}None of your subjects have classes yet. <a href="{{ url_for('registration.index') }}">Check your registered subjects</a>.{% else %}No classes match these filters. <a href="{{ url_for('timetable.index') }}">Show the whole week</a>.{% endif %}</div>
   {% endif %}
 {% endblock %}

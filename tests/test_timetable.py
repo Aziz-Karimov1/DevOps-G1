@@ -2,7 +2,7 @@ import pytest
 
 from app import create_app
 from app.db import get_db
-from app.features.timetable import clock, find_clashes, overlaps, place
+from app.features.timetable import clock, day_label, find_clashes, lay_out, next_class, overlaps
 
 NINE, TEN, ELEVEN = 540, 600, 660
 BOOKED = {"id": 1, "subject_code": "SE201", "room_code": "LT1", "lecturer_id": 1, "lecturer": "Mr. Lee",
@@ -34,10 +34,33 @@ def test_a_class_never_clashes_with_itself():
     assert find_clashes({**BOOKED, "start_min": TEN}, [BOOKED], {"SE201": {1}}) == []
 
 
-def test_classes_at_the_same_time_share_the_column():
-    monday = place([BOOKED, wanted(id=2), wanted(id=3, start_min=ELEVEN, end_min=720)])[0]["classes"]
-    assert [(p["left"], p["width"]) for p in monday] == [(0, 50), (50, 50), (0, 100)]
+def test_classes_at_the_same_time_get_their_own_lane():
+    row = lay_out([BOOKED, wanted(id=2), wanted(id=3, start_min=ELEVEN, end_min=720)], first=NINE, last=720)
+    assert row["lanes"] == 2
+    assert [(b["lane"], b["left"], b["width"]) for b in row["blocks"]] == [
+        (0, 0, 66.667), (1, 0, 66.667), (0, 66.667, 33.333)]
+    assert lay_out([])["lanes"] == 1
     assert clock(NINE) == "09:00"
+
+
+def test_next_class_looks_ahead_and_wraps_round_the_week():
+    monday, friday = BOOKED, wanted(id=2, weekday=4)
+    both = [friday, monday]
+    assert next_class(both, 0, NINE - 30) is monday
+    assert next_class(both, 0, TEN) is monday  # still running
+    assert next_class(both, 0, ELEVEN) is friday  # just finished
+    assert next_class(both, 6, NINE) is monday  # Sunday
+    assert next_class([monday], 0, ELEVEN) is monday  # same class next week
+    assert next_class([], 0, NINE) is None
+    assert [day_label(monday, 0, NINE), day_label(monday, 0, ELEVEN), day_label(monday, 6, NINE),
+            day_label(friday, 0, NINE)] == ["Today", "Next Monday", "Tomorrow", "Friday"]
+
+
+def test_early_classes_extend_the_day(client):
+    client.post("/timetable/new", data=FORM)
+    assert b"start=480" not in client.get("/timetable/").data
+    client.post("/timetable/new", data={**FORM, "start_min": 480, "duration": 60})
+    assert b"start=480" in client.get("/timetable/").data
 
 
 def test_add_class_then_block_the_clash(client, query):
@@ -47,8 +70,38 @@ def test_add_class_then_block_the_clash(client, query):
     assert res.status_code == 400
     assert b"Room LT1 is already used by SE301" in res.data
     assert b"Mr. Lee Kim Seng is already teaching SE301" in res.data
-    assert b"Free rooms at this time" in res.data and b"LT2 (80 seats)" in res.data
+    assert b"Free rooms at this time" in res.data and b"Use LT2 (80 seats)" in res.data
     assert len(query("SELECT * FROM classes")) == 1
+
+
+def test_a_suggested_room_saves_in_one_click(client, query):
+    client.post("/timetable/new", data=FORM)
+    client.post("/timetable/new?use_room=LT2", data={**FORM, "subject_code": "CS101", "lecturer_id": 2})
+    assert [r["room_code"] for r in query("SELECT room_code FROM classes ORDER BY id")] == ["LT1", "LT2"]
+
+
+def test_rooms_view_shows_every_room_for_one_day(client, login):
+    client.post("/timetable/new", data=FORM)
+    monday = client.get("/timetable/?view=rooms&day=0").data
+    assert b"SE301" in monday and monday.count(b"Free all day") == 5
+    assert client.get("/timetable/?view=rooms&day=1").data.count(b"Free all day") == 6
+    assert client.get("/timetable/?view=rooms&day=9").status_code == 200
+    assert b"seats" not in login("tp070001").get("/timetable/?view=rooms").data  # students get their own week
+
+
+def test_empty_space_opens_the_form_filled_in(client, login):
+    assert b"/timetable/new?weekday=1&amp;start=600&amp;room=LT2" in client.get("/timetable/?view=rooms&day=1").data
+    page = client.get("/timetable/new?weekday=1&start=600&room=LT2").data
+    assert b'value="600" selected' in page and b'value="LT2" selected' in page
+    assert b"/timetable/new" not in login("lecturer").get("/timetable/").data
+
+
+def test_student_sees_the_next_class_first(client, login, query):
+    sid = query("SELECT id FROM students WHERE student_no = 'TP070001'")[0]["id"]
+    client.post(f"/registration/student/{sid}/add", data={"subject_code": "SE301"})
+    client.post("/timetable/new", data=FORM)
+    page = login("tp070001").get("/timetable/").data
+    assert b'aria-label="Next class"' in page and b"Lecture Theatre 1" in page
 
 
 def test_student_clash_uses_real_registrations(client, query):

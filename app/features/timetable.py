@@ -3,6 +3,8 @@
 A class is saved only if it causes no clash. `find_clashes()` holds the rules and never touches the
 database, so the tests can call it directly.
 """
+from datetime import datetime, timedelta, timezone
+
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from app.db import get_db
@@ -19,6 +21,7 @@ DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
 KINDS = ("Lecture", "Tutorial", "Lab")
 DAY_START, DAY_END, STEP = 8 * 60, 18 * 60, 30
 DURATIONS = (60, 90, 120, 180)
+MALAYSIA = timezone(timedelta(hours=8))  # the server runs in UTC, and Malaysia has no daylight saving
 CLASS_SQL = ("SELECT c.*, s.name AS subject_name, s.course_code, r.name AS room_name, r.capacity, "
              "l.full_name AS lecturer FROM classes c JOIN subjects s ON s.code = c.subject_code "
              "JOIN rooms r ON r.code = c.room_code JOIN lecturers l ON l.id = c.lecturer_id ")
@@ -63,7 +66,8 @@ def parse_form(form):
     db = get_db()
     errors = []
     data = {"subject_code": form.get("subject_code", ""), "kind": form.get("kind", ""),
-            "room_code": form.get("room_code", ""), "lecturer_id": form.get("lecturer_id", type=int),
+            "room_code": request.args.get("use_room") or form.get("room_code", ""),
+            "lecturer_id": form.get("lecturer_id", type=int),
             "weekday": form.get("weekday", type=int), "start_min": form.get("start_min", type=int),
             "duration": form.get("duration", type=int), "end_min": None}
     if not db.execute("SELECT 1 FROM subjects WHERE code = ?", (data["subject_code"],)).fetchone():
@@ -118,29 +122,29 @@ def free_rooms(data):
             if r["code"] not in busy]
 
 
-def place(classes):
-    """Work out where each class sits on the weekly grid. Classes at the same time go side by side."""
-    days = []
-    for weekday, name in enumerate(DAYS):
-        group, group_end, placed = [], 0, []
-        todays = sorted((c for c in classes if c["weekday"] == weekday), key=lambda c: (c["start_min"], c["id"]))
-        for item in todays + [None]:
-            if item is None or item["start_min"] >= group_end:
-                lanes = max((p["lane"] for p in group), default=0) + 1
-                for p in group:
-                    p["left"], p["width"] = round(100 * p["lane"] / lanes, 3), round(100 / lanes, 3)
-                placed += group
-                group, group_end = [], 0
-                if item is None:
-                    break
-            taken = {p["lane"] for p in group if p["c"]["end_min"] > item["start_min"]}
-            lane = next(n for n in range(len(group) + 1) if n not in taken)
-            span = DAY_END - DAY_START
-            group.append({"c": item, "lane": lane, "top": round(100 * (item["start_min"] - DAY_START) / span, 3),
-                          "height": round(100 * (item["end_min"] - item["start_min"]) / span, 3)})
-            group_end = max(group_end, item["end_min"])
-        days.append({"name": name, "classes": placed})
-    return days
+def lay_out(classes, first=DAY_START, last=DAY_END):
+    """Place one row of classes on a timeline. Classes that share time go on separate lanes, so none is squeezed."""
+    lane_ends, blocks = [], []
+    for c in sorted(classes, key=lambda c: (c["start_min"], c["id"])):
+        lane = next((n for n, end in enumerate(lane_ends) if end <= c["start_min"]), len(lane_ends))
+        lane_ends[lane:lane + 1] = [c["end_min"]]
+        blocks.append({"c": c, "lane": lane, "left": round(100 * (c["start_min"] - first) / (last - first), 3),
+                       "width": round(100 * (c["end_min"] - c["start_min"]) / (last - first), 3)})
+    return {"blocks": blocks, "lanes": max(len(lane_ends), 1)}
+
+
+def next_class(classes, weekday, minute):
+    """The class running now or the next one to start, going round to next week after Friday."""
+    def wait(c):
+        ahead = (c["weekday"] - weekday) % 7 * 1440 + c["end_min"] - minute
+        return ahead if ahead > 0 else ahead + 7 * 1440
+    return min(classes, key=wait, default=None)
+
+
+def day_label(c, today, minute):
+    if c["weekday"] == today and c["end_min"] <= minute:
+        return f"Next {DAYS[c['weekday']]}"
+    return {0: "Today", 1: "Tomorrow"}.get((c["weekday"] - today) % 7, DAYS[c["weekday"]])
 
 
 @bp.app_template_filter("clock")
@@ -151,21 +155,44 @@ def clock_filter(minutes):
 @bp.route("/")
 def index():
     db = get_db()
+    now = datetime.now(MALAYSIA)
+    today, minute = now.weekday(), now.hour * 60 + now.minute
+    is_student = g.user["role"] == "student"
+    view = "rooms" if request.args.get("view") == "rooms" and not is_student else "week"
+    day = request.args.get("day", today, type=int)
+    day = day if day in range(len(DAYS)) else 0
     course, room = request.args.get("course", ""), request.args.get("room", "")
     lecturer = request.args.get("lecturer", 0, type=int)
-    if g.user["role"] == "student":
+    rooms = db.execute("SELECT * FROM rooms ORDER BY code").fetchall()
+    if is_student:
         classes = db.execute(CLASS_SQL + "JOIN enrolments e ON e.subject_code = c.subject_code "
                              "WHERE e.student_id = ? AND e.semester = ?",
                              (g.user["student_id"], DEFAULT_SEMESTER)).fetchall()
+    elif view == "rooms":
+        classes = db.execute(CLASS_SQL + "WHERE c.weekday = ?", (day,)).fetchall()
     else:
         classes = db.execute(CLASS_SQL + "WHERE (? = '' OR s.course_code = ?) AND (? = '' OR c.room_code = ?) "
                              "AND (? = 0 OR c.lecturer_id = ?)",
                              (course, course, room, room, lecturer, lecturer)).fetchall()
+    # 08:00 is shown only when something starts then, which leaves more room for every other class
+    first, last = min([c["start_min"] // 60 * 60 for c in classes] + [9 * 60]), DAY_END
+    if view == "rooms":
+        rows = [{"title": r["code"], "note": f"{r['name']}\n{r['capacity']} seats", "weekday": day,
+                 "room": r["code"], "is_today": day == today,
+                 **lay_out([c for c in classes if c["room_code"] == r["code"]], first, last)} for r in rooms]
+    else:
+        rows = [{"title": name, "weekday": n, "room": room, "is_today": n == today,
+                 **lay_out([c for c in classes if c["weekday"] == n], first, last)} for n, name in enumerate(DAYS)]
+    coming = next_class(classes, today, minute) if is_student else None
     return render_template(
-        "timetable/index.html", days=place(classes), total=len(classes), semester=DEFAULT_SEMESTER,
-        hours=range(DAY_START, DAY_END, 60), course=course, room=room, lecturer=lecturer,
+        "timetable/index.html", rows=rows, total=len(classes), semester=DEFAULT_SEMESTER, view=view, day=day,
+        days=DAYS, hours=range(first, last, 60), first=first, last=last, minute=minute, coming=coming,
+        coming_day=day_label(coming, today, minute) if coming else "",
+        coming_now=bool(coming) and coming["weekday"] == today and coming["start_min"] <= minute,
+        kinds=[k for k in KINDS if any(c["kind"] == k for c in classes)],
+        sizes={code: len(ids) for code, ids in registered_students().items()},
+        course=course, room=room, lecturer=lecturer, rooms=rooms,
         courses=db.execute("SELECT * FROM courses ORDER BY name").fetchall(),
-        rooms=db.execute("SELECT * FROM rooms ORDER BY code").fetchall(),
         lecturers=db.execute("SELECT * FROM lecturers ORDER BY full_name").fetchall())
 
 
@@ -196,15 +223,15 @@ def save(class_id=None):
     values = tuple(data[f] for f in ("subject_code", "kind", "room_code", "lecturer_id", "weekday", "start_min",
                                      "end_min"))
     if class_id is None:
-        db.execute("INSERT INTO classes (subject_code, kind, room_code, lecturer_id, weekday, start_min, end_min) "
-                   "VALUES (?, ?, ?, ?, ?, ?, ?)", values)
+        class_id = db.execute("INSERT INTO classes (subject_code, kind, room_code, lecturer_id, weekday, start_min, "
+                              "end_min) VALUES (?, ?, ?, ?, ?, ?, ?)", values).lastrowid
     else:
         db.execute("UPDATE classes SET subject_code = ?, kind = ?, room_code = ?, lecturer_id = ?, weekday = ?, "
                    "start_min = ?, end_min = ? WHERE id = ?", values + (class_id,))
     db.commit()
-    flash(f"{data['subject_code']} {data['kind'].lower()} {'added to' if class_id is None else 'updated on'} "
+    flash(f"{data['subject_code']} {data['kind'].lower()} {'updated on' if data['id'] else 'added to'} "
           f"{DAYS[data['weekday']]}, {clock(data['start_min'])} to {clock(data['end_min'])}.", "success")
-    return redirect(url_for("timetable.index"))
+    return redirect(url_for("timetable.index", _anchor=f"class-{class_id}"))
 
 
 def get_class_or_404(class_id):
@@ -218,7 +245,9 @@ def get_class_or_404(class_id):
 def create():
     if request.method == "POST":
         return save()
-    return show_form({"weekday": 0, "start_min": 9 * 60, "duration": 120, "kind": "Lecture"}, [])
+    # An empty space on the timetable links here with its day, time and room
+    return show_form({"weekday": request.args.get("weekday", 0, type=int), "room_code": request.args.get("room", ""),
+                      "start_min": request.args.get("start", 9 * 60, type=int), "duration": 120, "kind": "Lecture"}, [])
 
 
 @bp.route("/<int:class_id>/edit", methods=("GET", "POST"))
