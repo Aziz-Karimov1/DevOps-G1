@@ -21,7 +21,7 @@ MAX_ATTEMPTS = 5
 LOCK_SECONDS = 300
 
 PUBLIC = {"auth.login", "health", "static"}
-ANY_ROLE = {"index", "auth.logout", "auth.password"}
+ANY_ROLE = {"index", "auth.logout", "auth.password", "timetable.index"}
 LECTURER = {
     "students.index", "students.profile",
     "marks.index", "marks.submit", "marks.pick_results", "marks.results",
