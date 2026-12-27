@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div>
+      <h1>Attendance</h1>
+      <p class="lede">Take the register for a class, or check which students are below the attendance requirement.</p>
+    </div>
+  </header>
+
+  <form class="toolbar panel panel-pad" method="get" action="{{ url_for('attendance.pick') }}">
+    <label class="field grow"><span>Subject</span>
+      <select name="subject_code" required>
+        <option value="">Choose a subject</option>
+        {% for s in subjects %}<option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field"><span>Class date</span>
+      <input name="class_date" type="date" value="{{ today }}" max="{{ today }}" required>
+    </label>
+    <button type="submit">Take attendance</button>
+  </form>
+
+  <h2>Attendance reports</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Subject</th><th scope="col">Programme</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for s in subjects %}
+          <tr>
+            <td class="sid">{{ s.code }}</td><td>{{ s.name }}</td><td>{{ s.course_code }}</td>
+            <td class="row-action"><a href="{{ url_for('attendance.report', code=s.code) }}">View report</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

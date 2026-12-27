@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.code }} attendance report{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div>
+      <h1><span class="sid">{{ subject.code }}</span> attendance</h1>
+      <p class="lede">{{ subject.name }}. Students need at least {{ minimum }}% attendance. Late arrivals count as attended.</p>
+    </div>
+    <div class="actions"><a class="btn" href="{{ url_for('attendance.index') }}">Take attendance</a></div>
+  </header>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Student</th><th scope="col" class="num">Classes</th><th scope="col" class="num">Late</th><th scope="col" class="num">Absent</th><th scope="col">Attendance</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td><span class="sid">{{ r.student.student_no }}</span> {{ r.student.full_name }}</td>
+            <td class="num">{{ r.classes }}</td><td class="num">{{ r.late }}</td><td class="num">{{ r.absent }}</td>
+            <td>
+              {% if r.rate is none %}<span class="muted">No classes recorded</span>
+              {% else %}<span class="tag {{ 'fail' if r.at_risk else 'pass' }}">{{ r.rate }}%{{ ' below minimum' if r.at_risk }}</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td class="empty" colspan="5">No students are enrolled in this subject's programme.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}
