@@ -1,29 +1,28 @@
 {% extends "base.html" %}
 {% block title %}{{ s.student_no }}{% endblock %}
 {% block content %}
-  <section class="record-head" aria-label="Student record">
-    <span class="sid">{{ s.student_no }}</span>
-    <h1 class="record-name">{{ s.full_name }}</h1>
-    <ul class="record-facts">
-      <li><strong>{{ s.course_name }}</strong></li>
-      <li>Intake {{ s.intake or 'not set' }}</li>
-    </ul>
-  </section>
+  <header class="page-head">
+    <div><h1>{{ s.full_name }}</h1><p class="lede">{{ s.course_name }}</p></div>
+    <div class="actions">
+      {% if can_open('students.edit') %}<a class="btn" href="{{ url_for('students.edit', student_id=s.id) }}">Edit profile</a>
+      <a class="btn btn-quiet" href="{{ url_for('registration.manage', student_id=s.id) }}">Subjects</a>{% endif %}
+      <a class="btn btn-quiet" href="{{ url_for('marks.results', student_id=s.id) }}">Results</a>
+    </div>
+  </header>
+  <div class="card-row">{{ ui.student_card(s, s.course_name) }}{{ ui.student_figures(d) }}</div>
 
+  <h2>Subjects in {{ d.semester }}</h2>
+  {{ ui.subject_rows(d) }}
+
+  <h2>Personal details</h2>
   <div class="panel panel-pad">
-    <h2>Profile</h2>
     <dl class="facts">
+      <dt>Student ID</dt><dd>{{ s.student_no }}</dd>
       <dt>Email</dt><dd><a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>
       <dt>Phone</dt><dd>{{ s.phone or 'Not provided' }}</dd>
       <dt>Date of birth</dt><dd>{{ s.date_of_birth }}</dd>
       <dt>Address</dt><dd>{{ s.address or 'Not provided' }}</dd>
-      <dt>Registered</dt><dd>{{ s.created_at }}</dd>
       <dt>Last updated</dt><dd>{{ s.updated_at }}</dd>
     </dl>
   </div>
-
-  <p class="actions after">
-    <a class="btn" href="{{ url_for('students.edit', student_id=s.id) }}">Edit profile</a>
-    <a class="btn btn-quiet" href="{{ url_for('students.index') }}">All students</a>
-  </p>
 {% endblock %}
