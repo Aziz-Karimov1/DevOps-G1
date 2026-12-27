@@ -77,7 +77,21 @@ def get_student_or_404(student_id):
     return row
 
 
+def find_duplicates(data, student_id=0):
+    """Return one message per clash, ignoring the student being edited."""
+    db = get_db()
+    errors = []
+    if db.execute("SELECT 1 FROM students WHERE student_no = ? AND id != ?",
+                  (data["student_no"], student_id)).fetchone():
+        errors.append("That Student ID is already registered.")
+    if db.execute("SELECT 1 FROM students WHERE email = ? AND id != ?",
+                  (data["email"], student_id)).fetchone():
+        errors.append("That email is already used by another student.")
+    return errors
+
+
 def duplicate_error(exc):
+    """Fallback for two requests saving the same record at once: the UNIQUE constraint still stops it."""
     msg = str(exc)
     if "student_no" in msg:
         return "That Student ID is already registered."
@@ -107,6 +121,7 @@ def create():
     if request.method == "POST":
         data = clean_form(request.form)
         errors = validate_student(data, {c["code"] for c in courses})
+        errors += find_duplicates(data)
         if not errors:
             db = get_db()
             try:
@@ -140,6 +155,7 @@ def edit(student_id):
         data = clean_form(request.form)
         data["student_no"] = student["student_no"]  # Student ID cannot be changed after registration
         errors = validate_student(data, {c["code"] for c in courses})
+        errors += find_duplicates(data, student_id)
         if not errors:
             db = get_db()
             try:

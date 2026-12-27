@@ -54,3 +54,23 @@ def test_search_filters_list(client):
     res = client.get("/students/?q=Daniel")
     assert b"TP070002" in res.data
     assert b"TP070001" not in res.data
+
+
+def test_duplicate_id_and_email_reported_separately(client, query):
+    client.post("/students/new", data=VALID)
+    res = client.post("/students/new", data=VALID)
+    assert res.status_code == 400
+    assert b"That Student ID is already registered." in res.data
+    assert b"That email is already used by another student." in res.data
+    res = client.post("/students/new", data=dict(VALID, student_no="TP071941"))
+    assert b"That Student ID is already registered." not in res.data
+    assert b"That email is already used by another student." in res.data
+
+
+def test_edit_cannot_take_another_students_email(client, query):
+    student_id = query("SELECT id FROM students WHERE student_no = 'TP070001'")[0]["id"]
+    res = client.post(f"/students/{student_id}/edit", data=dict(VALID, email="tp070002@mail.abc.edu.my"))
+    assert res.status_code == 400
+    assert b"That email is already used by another student." in res.data
+    row = query("SELECT email FROM students WHERE id = ?", (student_id,))[0]
+    assert row["email"] == "tp070001@mail.abc.edu.my"
