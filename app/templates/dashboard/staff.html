@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div><h1>Overview</h1><p class="lede">Semester {{ d.semester }} at a glance.</p></div>
+    <div class="actions">
+      {% if can_open('students.create') %}<a class="btn" href="{{ url_for('students.create') }}">{{ ui.icon('plus') }}Register student</a>{% endif %}
+      <a class="btn btn-quiet" href="{{ url_for('attendance.index') }}">Take attendance</a>
+      <a class="btn btn-quiet" href="{{ url_for('marks.index') }}">Enter marks</a>
+    </div>
+  </header>
+
+  <dl class="figures">
+    <div><dt>Students</dt><dd>{{ d.students }}</dd></div>
+    <div><dt>Subject registrations</dt><dd>{{ d.registrations }}</dd></div>
+    <div><dt>Marks entered</dt><dd>{{ d.marks }}</dd></div>
+    <div class="{{ 'warn' if d.attendance is not none and d.attendance < d.minimum }}"><dt>Average attendance</dt><dd>{{ d.attendance ~ '%' if d.attendance is not none else 'None yet' }}</dd></div>
+  </dl>
+
+  <div class="split">
+    <section class="panel panel-pad">
+      <h2>Attendance by subject</h2>
+      <p class="muted">The line marks the {{ d.minimum }}% minimum. Lowest first.</p>
+      {% if d.subjects %}
+      <ul class="subject-rates">
+        {% for s in d.subjects %}
+          <li><a href="{{ url_for('attendance.report', code=s.code) }}">
+            {{ ui.chip(s.course_code) }}<span class="subject-name"><strong>{{ s.code }}</strong> {{ s.name }}</span>{{ ui.rate_bar(s.rate, d.minimum) }}</a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty-note">No attendance recorded yet. <a href="{{ url_for('attendance.index') }}">Take the first register</a>.</p>{% endif %}
+    </section>
+
+    <div class="stack-panels">
+      <section class="panel panel-pad">
+        <h2>Grades awarded</h2>
+        <p class="muted">{{ d.marks }} {{ 'result' if d.marks == 1 else 'results' }} across all subjects.</p>
+        {% if d.marks %}
+        <ol class="grade-chart">
+          {% for g in d.grades|reverse %}
+            <li title="{{ g.grade }}: {{ g.count }} {{ 'result' if g.count == 1 else 'results' }}, total {{ g.from }} and above"><span class="grade-count">{{ g.count or '' }}</span><span class="grade-bar" style="height: {{ (100 * g.count / d.most_common)|round(1) if d.most_common else 0 }}%"></span><span class="grade-name">{{ g.grade }}</span></li>
+          {% endfor %}
+        </ol>
+        {% else %}<p class="empty-note">No marks yet. <a href="{{ url_for('marks.index') }}">Enter the first marks</a>.</p>{% endif %}
+      </section>
+      <section class="panel panel-pad">
+        <h2>Students by programme</h2>
+        <div class="programme-bar" aria-hidden="true">{% for p in d.programmes if p.students %}<span class="prog-{{ p.code|lower }}" style="flex-grow: {{ p.students }}"></span>{% endfor %}</div>
+        <ul class="programme-key">
+          {% for p in d.programmes %}<li><a href="{{ url_for('students.index', course=p.code) }}">{{ ui.chip(p.code) }}{{ p.name.replace('BSc (Hons) ', '') }}</a><strong>{{ p.students }}</strong></li>{% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <h2>Students who need attention</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Student</th><th scope="col">Programme</th><th scope="col">Attendance</th><th scope="col">Reason</th></tr></thead>
+      <tbody>
+        {% for s in d.attention %}
+          <tr>
+            <td><a class="person" href="{{ url_for('students.profile', student_id=s.id) }}">{{ ui.avatar(s.full_name, s.course_code) }}<span>{{ s.full_name }}<small>{{ s.student_no }}</small></span></a></td>
+            <td>{{ ui.chip(s.course_code) }}</td>
+            <td>{{ ui.rate_bar(s.rate, d.minimum) }}</td>
+            <td class="reasons">{% if s.rate is not none and s.rate < d.minimum %}<span class="tag late">Low attendance</span>{% endif %}
+              {% if s.failed %}<span class="tag fail">Failed {{ s.failed }} {{ 'subject' if s.failed == 1 else 'subjects' }}</span>{% endif %}</td>
+          </tr>
+        {% else %}
+          <tr><td class="empty" colspan="4">Nobody is below {{ d.minimum }}% attendance or failing a subject.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

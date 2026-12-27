@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+  <header class="page-head"><div><h1>Hello, {{ d.student.full_name.split()[0] }}</h1><p class="lede">Your record for semester {{ d.semester }}.</p></div>
+    <div class="actions"><a class="btn" href="{{ url_for('registration.manage', student_id=d.student.id) }}">Register for subjects</a>
+      <a class="btn btn-quiet" href="{{ url_for('marks.results', student_id=d.student.id) }}">See results</a></div>
+  </header>
+  <div class="card-row">{{ ui.student_card(d.student, d.student.course_name) }}{{ ui.student_figures(d) }}</div>
+  {% if d.attendance is not none and d.attendance < d.minimum %}
+    <div class="alert error" role="status">Your attendance is below the {{ d.minimum }}% minimum. Speak to your lecturer about the classes you missed.</div>
+  {% endif %}
+  <h2>My subjects</h2>
+  {{ ui.subject_rows(d) }}
+{% endblock %}
