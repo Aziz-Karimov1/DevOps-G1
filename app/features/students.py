@@ -1,10 +1,12 @@
 """Student registration and profile management (Aziz)."""
 import re
+import secrets
 import sqlite3
 from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
+from app.auth import add_user, hash_password
 from app.db import get_db
 
 bp = Blueprint("students", __name__, url_prefix="/students")
@@ -103,14 +105,14 @@ def duplicate_error(exc):
 @bp.route("/")
 def index():
     q = request.args.get("q", "").strip()
-    sql = ("SELECT s.id, s.student_no, s.full_name, s.email, c.name AS course_name "
-           "FROM students s JOIN courses c ON c.code = s.course_code")
-    params = ()
-    if q:
-        sql += " WHERE s.student_no LIKE ? OR s.full_name LIKE ? OR s.email LIKE ?"
-        params = (f"%{q}%",) * 3
-    rows = get_db().execute(sql + " ORDER BY s.student_no", params).fetchall()
-    return render_template("students/list.html", students=rows, q=q)
+    course = request.args.get("course", "")
+    like = f"%{q}%"
+    rows = get_db().execute(
+        "SELECT s.id, s.student_no, s.full_name, s.email, s.course_code, s.intake, c.name AS course_name "
+        "FROM students s JOIN courses c ON c.code = s.course_code "
+        "WHERE (s.student_no LIKE ? OR s.full_name LIKE ? OR s.email LIKE ?) AND (? = '' OR s.course_code = ?) "
+        "ORDER BY s.student_no", (like, like, like, course, course)).fetchall()
+    return render_template("students/list.html", students=rows, q=q, course=course, courses=course_options())
 
 
 @bp.route("/new", methods=("GET", "POST"))
@@ -130,8 +132,13 @@ def create():
                     "intake, address) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                     tuple(data[f] for f in FIELDS),
                 )
+                temporary = secrets.token_urlsafe(9)
+                add_user(db, data["student_no"], hash_password(temporary), "student", data["full_name"],
+                         cur.lastrowid)
                 db.commit()
                 flash(f"Student {data['student_no']} registered.", "success")
+                flash(f"Login created. Username {data['student_no'].lower()}, temporary password {temporary}. "
+                      "It is shown only once, so pass it on now.", "info")
                 return redirect(url_for("students.profile", student_id=cur.lastrowid))
             except sqlite3.IntegrityError as exc:
                 errors.append(duplicate_error(exc))
@@ -142,7 +149,9 @@ def create():
 
 @bp.route("/<int:student_id>")
 def profile(student_id):
-    return render_template("students/profile.html", s=get_student_or_404(student_id))
+    from app.dashboard import student_summary  # imported here because dashboard reads the other features
+    student = get_student_or_404(student_id)
+    return render_template("students/profile.html", s=student, d=student_summary(student_id))
 
 
 @bp.route("/<int:student_id>/edit", methods=("GET", "POST"))
@@ -166,6 +175,7 @@ def edit(student_id):
                     (data["full_name"], data["email"], data["phone"], data["date_of_birth"],
                      data["course_code"], data["intake"], data["address"], student_id),
                 )
+                db.execute("UPDATE users SET full_name = ? WHERE student_id = ?", (data["full_name"], student_id))
                 db.commit()
                 flash("Profile updated.", "success")
                 return redirect(url_for("students.profile", student_id=student_id))

@@ -1,46 +1,66 @@
+{% import "_ui.html" as ui with context %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ABC University student records: registration, subjects, marks and attendance.">
-  <meta name="theme-color" content="#1e4d3a">
-  <title>{% block title %}Student Records{% endblock %} | ABC University</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 4 6v9c0 7.5 5 12.6 12 15 7-2.4 12-7.5 12-15V6z' fill='%231e4d3a'/%3E%3Cpath d='M11 22l5-13 5 13M12.8 17.5h6.4' stroke='%23fff' stroke-width='2' fill='none'/%3E%3C/svg%3E">
-  <link rel="preload" href="{{ url_for('static', filename='fonts/public-sans-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <meta name="description" content="ABC University Student Management System">
+  <meta name="theme-color" content="#0b3440">
+  <title>{% block title %}Student records{% endblock %} | ABC University</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='5' width='28' height='22' rx='4' fill='%230b3440'/%3E%3Cpath d='M2 9a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v3H2z' fill='%232bb3a3'/%3E%3Cpath d='M8 17v6M11 17v6M15 17v6M17 17v6M21 17v6M24 17v6' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/hanken-grotesk-latin-400-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=app_version[:7]) }}">
+  <script src="{{ url_for('static', filename='app.js', v=app_version[:7]) }}" defer></script>
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+{% block page %}
   <a class="skip" href="#main">Skip to content</a>
-  <div class="shell">
+  <div class="shell {{ 'no-nav' if not user }}">
+    {% if user %}
     <aside class="sidebar">
       <a class="mark" href="{{ url_for('index') }}">
-        <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M16 2 4 6v9c0 7.5 5 12.6 12 15 7-2.4 12-7.5 12-15V6z" fill="#f2f6f3"/>
-          <path d="M11 22l5-13 5 13M12.8 17.5h6.4" stroke="#1e4d3a" stroke-width="2" fill="none"/>
-        </svg>
-        <span class="mark-name">ABC University<small>Student Records</small></span>
+        <svg width="36" height="29" viewBox="0 0 36 29" aria-hidden="true"><rect width="36" height="29" rx="5" fill="#fff"/><path d="M0 5a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v4H0z" fill="#2bb3a3"/><path d="M7 14v9M10.500 14v9M15 14v9M17.500 14v9M22 14v9M25.500 14v9M29 14v9" stroke="#0b3440" stroke-width="1.700"/></svg>
+        <span>ABC University</span>
       </a>
-      <nav aria-label="Modules">
+      <nav aria-label="Main">
         <ul>
-          <li><a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>Overview</a></li>
+          <li><a href="{{ url_for('index') }}" {% if request.endpoint == 'index' %}aria-current="page"{% endif %}>{{ ui.icon('overview') }}Overview</a></li>
           {% for item in nav_items %}
-            <li><a href="{{ url_for(item.endpoint) }}"
-                   {% if request.blueprint == item.endpoint.split('.')[0] %}aria-current="page"{% endif %}>{{ item.label }}</a></li>
+            <li><a href="{{ url_for(item.endpoint) }}" {% if request.blueprint == item.blueprint %}aria-current="page"{% endif %}>{{ ui.icon(item.blueprint) }}{{ 'My profile' if user.role == 'student' and item.blueprint == 'students' else item.label }}</a></li>
           {% endfor %}
         </ul>
       </nav>
       <p class="sidebar-foot">Build {{ app_version[:7] }}</p>
     </aside>
+    {% endif %}
 
-    <main id="main">
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-          <div class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+    <div class="column">
+      {% if user %}
+      <header class="topbar">
+        {% if user.role != 'student' %}
+        <form class="quick-search" method="get" action="{{ url_for('students.index') }}" role="search">
+          {{ ui.icon('search') }}
+          <input name="q" aria-label="Find a student" placeholder="Find a student by ID, name or email" autocomplete="off">
+        </form>
+        {% else %}<span></span>{% endif %}
+        <details class="account">
+          <summary>{{ ui.avatar(user.full_name) }}<span class="account-name">{{ user.full_name }}<small>{{ user.role|capitalize }}</small></span>{{ ui.icon('down') }}</summary>
+          <div class="account-menu">
+            <a href="{{ url_for('auth.password') }}">{{ ui.icon('key') }}Change password</a>
+            <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">{{ ui.icon('out') }}Sign out</button></form>
+          </div>
+        </details>
+      </header>
+      {% endif %}
+      <main id="main">
+        {% include "_messages.html" %}
+        {% block content %}{% endblock %}
+        {% for item in nav_items if item.owner and item.blueprint == request.blueprint %}
+          <p class="module-credit">{{ item.label }} module built by {{ item.owner }}</p>
         {% endfor %}
-      {% endwith %}
-      {% block content %}{% endblock %}
-    </main>
+      </main>
+    </div>
   </div>
+{% endblock %}
 </body>
 </html>

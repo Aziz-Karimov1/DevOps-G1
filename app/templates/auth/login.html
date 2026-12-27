@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block page %}
+<div class="login">
+  <div class="login-art" aria-hidden="true">
+    <p class="login-brand">ABC University</p>
+    <div class="fan">
+      {{ ui.student_card({'course_code': 'IT', 'full_name': 'Priya Ramasamy', 'intake': '2025-01', 'student_no': 'TP070003'}, 'BSc (Hons) Information Technology') }}
+      {{ ui.student_card({'course_code': 'CS', 'full_name': 'Daniel Lim', 'intake': '2024-09', 'student_no': 'TP070002'}, 'BSc (Hons) Computer Science') }}
+      {{ ui.student_card({'course_code': 'SE', 'full_name': 'Nur Aisyah', 'intake': '2024-09', 'student_no': 'TP070001'}, 'BSc (Hons) Software Engineering') }}
+    </div>
+  </div>
+  <main class="login-main" id="main">
+    <div class="login-box">
+      <h1>Student Management System</h1>
+      <p class="lede">Sign in with your university account.</p>
+      {% include "_messages.html" %}
+      {% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" class="login-form">
+        <label class="field"><span>Username</span>
+          <input name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {{ 'autofocus' if not username }}>
+          <span class="hint">Students use their student ID, such as tp070001</span>
+        </label>
+        <div class="field"><label for="password">Password</label>
+          <span class="password-row"><input id="password" name="password" type="password" autocomplete="current-password" required {{ 'autofocus' if username }}>
+          <button type="button" class="btn-quiet" data-toggle-password hidden>Show</button></span>
+        </div>
+        <button type="submit">Sign in</button>
+      </form>
+      {% if demo_password %}
+      <section class="demo-accounts" data-demo-password="{{ demo_password }}">
+        <h2>Demo accounts</h2>
+        <p>This is a prototype with fictional records. Every account below uses the password <code>{{ demo_password }}</code></p>
+        <div class="demo-list">
+          <button type="button" class="btn-quiet" data-demo="admin">admin<small>Registry staff</small></button>
+          <button type="button" class="btn-quiet" data-demo="lecturer">lecturer<small>Marks and attendance</small></button>
+          <button type="button" class="btn-quiet" data-demo="tp070001">tp070001<small>Student</small></button>
+        </div>
+      </section>
+      {% endif %}
+    </div>
+  </main>
+</div>
+{% endblock %}
