@@ -26,7 +26,7 @@
               <option value="{{ s.id }}" {{ 'selected' if form.get('student_id') == s.id|string }}>{{ s.student_no }}, {{ s.full_name }}</option>
             {% endfor %}
           </select>
-          <span class="hint">Only students in the {{ subject.course_code }} programme are listed</span>
+          <span class="hint">Only students registered for {{ subject.code }} are listed</span>
         </label>
         <label class="field"><span>Coursework mark</span>
           <input name="coursework" type="number" inputmode="decimal" step="0.1" min="0" max="100" value="{{ form.get('coursework', '') }}" required>

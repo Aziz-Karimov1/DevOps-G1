@@ -1,3 +1,5 @@
+import pytest
+
 from app.features.marks import calculate_gpa, calculate_total, grade_for, parse_mark
 
 
@@ -56,3 +58,17 @@ def test_student_from_other_programme_rejected(client, query):
     form = {"student_id": cs_student, "coursework": "50", "exam": "50", "lecturer": "Mr. Lee"}
     res = client.post("/marks/subject/SE301", data=form)
     assert res.status_code == 400
+
+
+@pytest.fixture(autouse=True)
+def student_registered(client, query):
+    """Register TP070001 for SE301 before each test."""
+    client.post(f"/registration/student/{_sid(query)}/add", data={"subject_code": "SE301"})
+
+
+def test_unregistered_student_rejected(client, query):
+    other = query("SELECT id FROM students WHERE student_no = 'TP070004'")[0]["id"]
+    form = {"student_id": other, "coursework": "50", "exam": "50", "lecturer": "Mr. Lee"}
+    res = client.post("/marks/subject/SE301", data=form)
+    assert b"Select a student registered for this subject." in res.data
+    assert query("SELECT * FROM marks") == []

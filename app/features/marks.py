@@ -2,6 +2,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from app.db import get_db
+from app.features.registration import DEFAULT_SEMESTER
 
 bp = Blueprint("marks", __name__, url_prefix="/marks")
 NAV_LABEL = "Marks & Results"
@@ -73,8 +74,9 @@ def submit(code):
     subject = get_subject_or_404(code)
     db = get_db()
     students = db.execute(
-        "SELECT id, student_no, full_name FROM students WHERE course_code = ? ORDER BY student_no",
-        (subject["course_code"],)).fetchall()
+        "SELECT s.id, s.student_no, s.full_name FROM students s JOIN enrolments e ON e.student_id = s.id "
+        "WHERE e.subject_code = ? AND e.semester = ? ORDER BY s.student_no",
+        (subject["code"], DEFAULT_SEMESTER)).fetchall()
     errors = []
     form = {}
     if request.method == "POST":
@@ -82,7 +84,7 @@ def submit(code):
         student_id = request.form.get("student_id", type=int)
         lecturer = (request.form.get("lecturer") or "").strip()
         if student_id not in {s["id"] for s in students}:
-            errors.append("Select a student enrolled in this subject's programme.")
+            errors.append("Select a student registered for this subject.")
         if not 3 <= len(lecturer) <= 100:
             errors.append("Lecturer name is required (3-100 characters).")
         coursework, err = parse_mark(request.form.get("coursework"), "Coursework mark")
