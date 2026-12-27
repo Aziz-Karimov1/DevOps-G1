@@ -11,6 +11,7 @@ from app.db import get_db
 from app.features.attendance import attendance_rate
 from app.features.marks import calculate_total, grade_for
 from app.features.registration import DEFAULT_SEMESTER, MAX_CREDITS_PER_SEMESTER
+from app.features.timetable import DAY_END, DAY_START, DAYS, check_class
 
 SUBJECTS = [
     ("CS202", "Operating Systems", 4, "CS"), ("CS302", "Computer Graphics", 4, "CS"),
@@ -41,6 +42,7 @@ def seed(with_activity):
             add_accounts(db)
             if with_activity:
                 add_activity(db)
+                add_classes(db)
         db.commit()
     except Exception:
         db.rollback()
@@ -102,3 +104,23 @@ def add_activity(db):
                            "lecturer) VALUES (?, ?, ?, ?, ?, ?, ?)",
                            (s["id"], subject["code"], coursework, exam, total, grade_for(total)[0],
                             "Mr. Lee Kim Seng"))
+
+
+def add_classes(db):
+    """Give every subject a lecture and a tutorial, using the same clash check as the real form."""
+    rng = random.Random(11)
+    lecturers = [r["id"] for r in db.execute("SELECT id FROM lecturers ORDER BY id")]
+    subjects = [r["code"] for r in db.execute("SELECT code FROM subjects ORDER BY code")]
+    slots = [(day, start) for day in range(len(DAYS)) for start in range(DAY_START + 60, DAY_END - 60, 60)]
+    for number, subject in enumerate(subjects):
+        for kind, length, rooms in (("Lecture", 120, ["LT1", "LT2"]), ("Tutorial", 60, ["R201", "R202", "LAB1"])):
+            rng.shuffle(slots)
+            for day, start in slots:
+                new = {"subject_code": subject, "kind": kind, "room_code": rng.choice(rooms),
+                       "lecturer_id": lecturers[number % len(lecturers)], "weekday": day, "start_min": start,
+                       "end_min": start + length}
+                if new["end_min"] <= DAY_END and not check_class(new):
+                    db.execute("INSERT INTO classes (subject_code, kind, room_code, lecturer_id, weekday, start_min, "
+                               "end_min) VALUES (:subject_code, :kind, :room_code, :lecturer_id, :weekday, "
+                               ":start_min, :end_min)", new)
+                    break
