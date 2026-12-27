@@ -57,3 +57,9 @@ def test_credit_limit_enforced_over_http(app, client, query):
 def test_invalid_semester_rejected(client, query):
     sid = _student_id(query)
     assert client.get(f"/registration/student/{sid}?semester=spring").status_code == 400
+
+
+def test_students_cannot_choose_another_student(client, login, query):
+    page = f"/registration/student/{_student_id(query)}"
+    assert b"Choose another student" in client.get(page).data
+    assert b"Choose another student" not in login("tp070001").get(page).data

@@ -51,5 +51,6 @@
   {% else %}
     <p class="muted">Every subject in this programme is already registered for {{ semester }}.</p>
   {% endif %}
+  {% if user.role != 'student' %}
   <p class="after"><a class="btn btn-quiet" href="{{ url_for('registration.index') }}">Choose another student</a></p>
-{% endblock %}
+  {% endif %}{% endblock %}
