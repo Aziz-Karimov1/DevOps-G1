@@ -26,9 +26,14 @@
           <tr>
             <td class="sid">{{ r.code }}</td><td>{{ r.name }}</td><td class="num">{{ r.credit_hours }}</td><td>{{ r.registered_at[:10] }}</td>
             <td class="row-action">
-              <form method="post" action="{{ url_for('registration.drop', student_id=student.id, enrolment_id=r.id, semester=semester) }}">
+              {% if r.id in locked %}
+              <span class="tag">{{ 'Graded' if r.graded else 'In progress' }}</span>
+              {% else %}
+              <form method="post" action="{{ url_for('registration.drop', student_id=student.id, enrolment_id=r.id, semester=semester) }}"
+                    data-confirm="Drop {{ r.code }} {{ r.name }}?">
                 <button class="btn-text-danger" type="submit" aria-label="Drop {{ r.code }}">Drop</button>
               </form>
+              {% endif %}
             </td>
           </tr>
         {% else %}
