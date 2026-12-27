@@ -1,3 +1,4 @@
+import pytest
 from datetime import date
 
 from app.features.attendance import attendance_rate, parse_class_date
@@ -43,3 +44,24 @@ def test_invalid_status_and_future_date_rejected(client, query):
     assert b"No valid attendance status submitted." in res.data
     assert client.get("/attendance/SE301/2999-01-01").status_code == 400
     assert query("SELECT * FROM attendance") == []
+
+
+def test_report_counts_students_below_minimum(client, query):
+    sid = _sid(query)
+    assert b"student(s) below" not in client.get("/attendance/report/SE301").data
+    for day in ("2026-11-02", "2026-11-09"):
+        client.post(f"/attendance/SE301/{day}", data={f"status_{sid}": "absent"})
+    res = client.get("/attendance/report/SE301")
+    assert b"1 student(s) below 80%" in res.data
+
+
+@pytest.fixture(autouse=True)
+def student_registered(client, query):
+    """Register TP070001 for SE301 before each test."""
+    client.post(f"/registration/student/{_sid(query)}/add", data={"subject_code": "SE301"})
+
+
+def test_only_registered_students_are_listed(client):
+    page = client.get("/attendance/SE301/2026-11-02")
+    assert b"TP070001" in page.data
+    assert b"TP070004" not in page.data
