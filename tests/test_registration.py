@@ -63,3 +63,38 @@ def test_students_cannot_choose_another_student(client, login, query):
     page = f"/registration/student/{_student_id(query)}"
     assert b"Choose another student" in client.get(page).data
     assert b"Choose another student" not in login("tp070001").get(page).data
+
+
+def _run(app, sql, params):
+    with app.app_context():
+        db = get_db()
+        db.execute(sql, params)
+        db.commit()
+
+
+def test_student_cannot_drop_after_classes_start(app, client, login, query):
+    sid = _student_id(query)
+    page = f"/registration/student/{sid}"
+    client.post(f"{page}/add", data={"subject_code": "SE301"})
+    row = query("SELECT id FROM enrolments WHERE student_id = ?", (sid,))[0]["id"]
+    _run(app, "INSERT INTO attendance (student_id, subject_code, class_date, status) "
+              "VALUES (?, 'SE301', '2026-12-01', 'present')", (sid,))
+    student = login("tp070001")
+    assert b"In progress" in student.get(page).data
+    res = student.post(f"{page}/drop/{row}", follow_redirects=True)
+    assert b"classes have started" in res.data
+    assert len(query("SELECT * FROM enrolments WHERE student_id = ?", (sid,))) == 1
+    assert b"Dropped SE301" in client.post(f"{page}/drop/{row}", follow_redirects=True).data
+
+
+def test_nobody_can_drop_a_graded_subject(app, client, login, query):
+    sid = _student_id(query)
+    page = f"/registration/student/{sid}"
+    client.post(f"{page}/add", data={"subject_code": "SE301"})
+    row = query("SELECT id FROM enrolments WHERE student_id = ?", (sid,))[0]["id"]
+    _run(app, "INSERT INTO marks (student_id, subject_code, coursework, exam, total, grade, lecturer) "
+              "VALUES (?, 'SE301', 70, 70, 70, 'B', 'Dr Test')", (sid,))
+    for user in (client, login("tp070001")):
+        assert b"Graded" in user.get(page).data
+        assert b"already has a mark" in user.post(f"{page}/drop/{row}", follow_redirects=True).data
+    assert len(query("SELECT * FROM enrolments WHERE student_id = ?", (sid,))) == 1
