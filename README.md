@@ -19,7 +19,7 @@ flake8 .
 |---|---|---|
 | `admin` | Registry staff | Everything |
 | `lecturer` | Lecturer | View students, enter marks, take attendance |
-| `tp070001` to `tp070024` | Student | See and register for their own subjects, see their own results |
+| `tp070001` to `tp070024` | Student | See and register for their own subjects, see their own results and timetable |
 
 All demo accounts use `Demo@2026`, shown on the login page. Set a `DEMO_PASSWORD` environment variable to change it
 and hide the demo panel. Registering a new student creates their login with a one-time temporary password.
