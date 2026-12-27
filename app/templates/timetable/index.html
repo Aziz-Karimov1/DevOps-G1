@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Timetable{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div><h1>{{ 'My timetable' if user.role == 'student' else 'Timetable' }}</h1>
+      <p class="lede">{{ total }} {{ 'class' if total == 1 else 'classes' }} a week in semester {{ semester }}.</p></div>
+    {% if can_open('timetable.create') %}<div class="actions"><a class="btn" href="{{ url_for('timetable.create') }}">{{ ui.icon('plus') }}Add class</a></div>{% endif %}
+  </header>
+
+  {% if user.role != 'student' %}
+  <form class="toolbar" method="get">
+    <label class="field"><span>Programme</span><select name="course"><option value="">All programmes</option>
+      {% for c in courses %}<option value="{{ c.code }}" {{ 'selected' if c.code == course }}>{{ c.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Room</span><select name="room"><option value="">All rooms</option>
+      {% for r in rooms %}<option value="{{ r.code }}" {{ 'selected' if r.code == room }}>{{ r.code }}, {{ r.name }}</option>{% endfor %}</select></label>
+    <label class="field"><span>Lecturer</span><select name="lecturer"><option value="0">All lecturers</option>
+      {% for l in lecturers %}<option value="{{ l.id }}" {{ 'selected' if l.id == lecturer }}>{{ l.full_name }}</option>{% endfor %}</select></label>
+    <button type="submit">Show</button>
+    {% if course or room or lecturer %}<a class="btn btn-quiet" href="{{ url_for('timetable.index') }}">Clear</a>{% endif %}
+  </form>
+  {% endif %}
+
+  {% if total %}
+  <div class="week">
+    <div class="week-hours" aria-hidden="true"><div class="week-day-name"></div><div class="week-body">{% for h in hours %}<span>{{ h|clock }}</span>{% endfor %}</div></div>
+    {% for day in days %}
+    <section class="week-day" aria-label="{{ day.name }}">
+      <h2 class="week-day-name">{{ day.name }}</h2>
+      <div class="week-body">
+        {% for p in day.classes %}{% set c = p.c %}
+          <{{ 'a href=' ~ url_for('timetable.edit', class_id=c.id) if can_open('timetable.edit') else 'div' }} class="slot prog-{{ c.course_code|lower }} {{ 'short' if c.end_min - c.start_min <= 60 }}" style="top: {{ p.top }}%; height: {{ p.height }}%; left: {{ p.left }}%; width: {{ p.width }}%"
+             title="{{ c.subject_code }} {{ c.subject_name }}, {{ c.kind|lower }} with {{ c.lecturer }}">
+            <strong>{{ c.subject_code }}</strong><span class="slot-time">{{ c.start_min|clock }} to {{ c.end_min|clock }}</span>
+            <span class="slot-name">{{ c.subject_name }}</span><span class="slot-room">{{ c.kind }}, {{ c.room_code }}</span>
+          </{{ 'a' if can_open('timetable.edit') else 'div' }}>
+        {% else %}<p class="week-free">No classes</p>{% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel panel-pad empty-note">{% if user.role == 'student' %}None of your subjects have classes yet. <a href="{{ url_for('registration.index') }}">Check your registered subjects</a>.{% else %}No classes match. Clear the filters or add a class.{% endif %}</div>
+  {% endif %}
+{% endblock %}

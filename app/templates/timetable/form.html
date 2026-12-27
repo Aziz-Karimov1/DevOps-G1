@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit class' if class_id else 'Add class' }}{% endblock %}
+{% block content %}
+  <header class="page-head"><div><h1>{{ 'Edit class' if class_id else 'Add class' }}</h1>
+    <p class="lede">Every save is checked for room, lecturer and student clashes.</p></div></header>
+
+  {% if errors %}
+    <div class="error-summary" role="alert">
+      <p>This class can't be saved yet:</p>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% if suggestions %}<p class="suggestion">Free rooms at this time: {% for r in suggestions %}{{ r.code }} ({{ r.capacity }} seats){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    </div>
+  {% endif %}
+
+  <form class="panel panel-pad" method="post">
+    <fieldset><legend>Class</legend><div class="form-grid">
+      <label class="field"><span>Subject</span><select name="subject_code" required><option value="">Choose a subject</option>
+        {% for s in subjects %}<option value="{{ s.code }}" {{ 'selected' if s.code == data.subject_code }}>{{ s.code }} {{ s.name }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Type</span><select name="kind">{% for k in kinds %}<option {{ 'selected' if k == data.kind }}>{{ k }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Lecturer</span><select name="lecturer_id" required><option value="">Choose a lecturer</option>
+        {% for l in lecturers %}<option value="{{ l.id }}" {{ 'selected' if l.id == data.lecturer_id }}>{{ l.full_name }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Room</span><select name="room_code" required><option value="">Choose a room</option>
+        {% for r in rooms %}<option value="{{ r.code }}" {{ 'selected' if r.code == data.room_code }}>{{ r.code }}, {{ r.name }} ({{ r.capacity }} seats)</option>{% endfor %}</select></label>
+    </div></fieldset>
+    <fieldset><legend>Time</legend><div class="form-grid thirds">
+      <label class="field"><span>Day</span><select name="weekday">{% for d in days %}<option value="{{ loop.index0 }}" {{ 'selected' if loop.index0 == data.weekday }}>{{ d }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Starts</span><select name="start_min">{% for s in starts %}<option value="{{ s }}" {{ 'selected' if s == data.start_min }}>{{ s|clock }}</option>{% endfor %}</select></label>
+      <label class="field"><span>Lasts</span><select name="duration">{% for d in durations %}<option value="{{ d }}" {{ 'selected' if d == data.duration }}>{{ '%g'|format(d / 60) }} {{ 'hour' if d == 60 else 'hours' }}</option>{% endfor %}</select></label>
+    </div></fieldset>
+    <div class="form-actions"><button type="submit">{{ 'Save changes' if class_id else 'Add class' }}</button>
+      <a class="btn btn-quiet" href="{{ url_for('timetable.index') }}">Cancel</a></div>
+  </form>
+  {% if class_id %}
+  <form class="after" method="post" action="{{ url_for('timetable.delete', class_id=class_id) }}"><button class="btn-text-danger" type="submit">Remove this class</button></form>
+  {% endif %}
+{% endblock %}

@@ -79,7 +79,7 @@ a:hover { color: var(--teal-deep); }
 .account-menu a, .account-menu button { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; width: 100%; min-height: 0; padding: .55rem .65rem; font-weight: 500; color: var(--ink); background: none; border: 0; border-radius: 6px; text-decoration: none; }
 .account-menu a:hover, .account-menu button:hover { background: var(--page); color: var(--ink); }
 
-main { width: 100%; max-width: 1280px; padding: 1.9rem clamp(1rem, 3vw, 2.25rem) 4rem; }
+main { width: 100%; max-width: 1640px; padding: 1.9rem clamp(1rem, 3vw, 2.25rem) 4rem; }
 
 /* ---------- Headings and text ---------- */
 h1, h2, legend, .course-title { font-family: var(--display); line-height: 1.15; text-wrap: balance; }
@@ -172,6 +172,23 @@ td.row-action { text-align: right; white-space: nowrap; }
 .programme-key li { display: flex; justify-content: space-between; gap: 1rem; }
 .programme-key a { display: inline-flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none; }
 .programme-key a:hover { text-decoration: underline; }
+
+/* ---------- Weekly timetable ---------- */
+.week { display: grid; grid-template-columns: 4rem repeat(5, minmax(150px, 1fr)); overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-panel); }
+.week-day { border-left: 1px solid var(--line-soft); }
+.week-day-name { height: 3rem; margin: 0; padding: .85rem .8rem; font-size: 1.02rem; border-bottom: 1px solid var(--line); }
+.week-body { position: relative; height: 760px; background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(10% - 1px), var(--line-soft) calc(10% - 1px), var(--line-soft) 10%); }
+.week-hours .week-body { background: none; }
+.week-hours .week-body span { display: block; height: 10%; padding: .25rem .6rem 0 0; text-align: right; font-size: .86rem; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.slot { position: absolute; display: flex; flex-direction: column; gap: .05rem; padding: .45rem .55rem; overflow: hidden; font-size: .86rem; line-height: 1.28; color: var(--prog-ink); text-decoration: none; background: var(--prog-tint); border: 2px solid var(--surface); border-radius: 10px; }
+.slot strong { font: 700 1.02rem/1.15 var(--display); }
+.slot-name { color: var(--ink); }
+a.slot:hover { color: #fff; background: var(--prog); }
+a.slot:hover .slot-name { color: #fff; }
+.slot.short .slot-name { display: none; }
+.week-free { display: none; }
+.suggestion { margin: .6rem 0 0 !important; font-weight: 500 !important; color: var(--ink); }
+.form-grid.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* ---------- Record header (registration and results pages) ---------- */
 .record-head { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1.5rem; align-items: center; margin-bottom: 1.5rem; padding: 1.3rem 1.5rem; background: var(--petrol); color: #fff; border-radius: var(--r-panel); }
@@ -293,7 +310,18 @@ button.btn-text-danger:hover { color: var(--bad); background: var(--bad-tint); b
   .fan .id-card:nth-child(3) { transform: rotate(10deg) scale(.72); }
   .login-main { place-items: start center; }
 }
+@media (max-width: 860px) {
+  .week { grid-template-columns: minmax(0, 1fr); }
+  .week-hours { display: none; }
+  .week-day { border-left: 0; }
+  .week-day-name { height: auto; border: 0; padding-bottom: .3rem; }
+  .week-body { height: auto; display: grid; gap: .5rem; padding: 0 .8rem .8rem; background: none; }
+  .slot { position: static; width: auto !important; height: auto !important; border: 0; }
+  .slot.short .slot-name { display: block; }
+  .week-free { display: block; margin: 0; color: var(--ink-2); }
+}
 @media (max-width: 620px) {
+  .form-grid.thirds { grid-template-columns: minmax(0, 1fr); }
   .page-head h1 { font-size: 1.75rem; }
   .form-grid, .facts { grid-template-columns: minmax(0, 1fr); }
   .facts dt { padding-bottom: 0; border-bottom: 0; }
