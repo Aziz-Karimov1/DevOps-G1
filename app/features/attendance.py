@@ -4,6 +4,7 @@ from datetime import date
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from app.db import get_db
+from app.features.registration import DEFAULT_SEMESTER
 
 bp = Blueprint("attendance", __name__, url_prefix="/attendance")
 NAV_LABEL = "Attendance"
@@ -46,8 +47,9 @@ def get_subject_or_404(code):
 
 def students_for(subject):
     return get_db().execute(
-        "SELECT id, student_no, full_name FROM students WHERE course_code = ? ORDER BY student_no",
-        (subject["course_code"],)).fetchall()
+        "SELECT s.id, s.student_no, s.full_name FROM students s JOIN enrolments e ON e.student_id = s.id "
+        "WHERE e.subject_code = ? AND e.semester = ? ORDER BY s.student_no",
+        (subject["code"], DEFAULT_SEMESTER)).fetchall()
 
 
 @bp.route("/")
