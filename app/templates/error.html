@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% set titles = {403: "You can't open this page", 404: "Page not found", 400: "That request isn't valid", 405: "That action isn't available here"} %}
+{% block title %}{{ titles.get(error.code, 'Something went wrong') }}{% endblock %}
+{% block content %}
+  <section class="error-page">
+    <p class="error-code">{{ error.code }}</p>
+    <h1>{{ titles.get(error.code, 'Something went wrong') }}</h1>
+    <p>{% if error.code == 403 %}Your {{ user.role if user else 'guest' }} account doesn't have access to it. Sign in with a different account if you need to.
+    {% elif error.code == 404 %}The link may be old, or the record may have been removed.
+    {% elif error.code == 400 %}{{ error.description }}
+    {% else %}Go back and try again.{% endif %}</p>
+    <a class="btn" href="{{ url_for('index') }}">Go to overview</a>
+  </section>
+{% endblock %}
