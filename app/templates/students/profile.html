@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ s.student_no }}{% endblock %}
+{% block content %}
+  <section class="record-head" aria-label="Student record">
+    <span class="sid">{{ s.student_no }}</span>
+    <h1 class="record-name">{{ s.full_name }}</h1>
+    <ul class="record-facts">
+      <li><strong>{{ s.course_name }}</strong></li>
+      <li>Intake {{ s.intake or 'not set' }}</li>
+    </ul>
+  </section>
+
+  <div class="panel panel-pad">
+    <h2>Profile</h2>
+    <dl class="facts">
+      <dt>Email</dt><dd><a href="mailto:{{ s.email }}">{{ s.email }}</a></dd>
+      <dt>Phone</dt><dd>{{ s.phone or 'Not provided' }}</dd>
+      <dt>Date of birth</dt><dd>{{ s.date_of_birth }}</dd>
+      <dt>Address</dt><dd>{{ s.address or 'Not provided' }}</dd>
+      <dt>Registered</dt><dd>{{ s.created_at }}</dd>
+      <dt>Last updated</dt><dd>{{ s.updated_at }}</dd>
+    </dl>
+  </div>
+
+  <p class="actions after">
+    <a class="btn" href="{{ url_for('students.edit', student_id=s.id) }}">Edit profile</a>
+    <a class="btn btn-quiet" href="{{ url_for('students.index') }}">All students</a>
+  </p>
+{% endblock %}

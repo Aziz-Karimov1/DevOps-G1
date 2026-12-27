@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Register student' if mode == 'new' else 'Edit ' ~ data.student_no }}{% endblock %}
+{% block content %}
+  <header class="page-head">
+    <div>
+      {% if mode == 'new' %}
+        <h1>Register student</h1>
+        <p class="lede">Create a new student record. Fields without "optional" are required.</p>
+      {% else %}
+        <h1>Edit profile</h1>
+        <p class="lede">Updating the record for <span class="sid">{{ data.student_no }}</span>. The student ID can't be changed.</p>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if errors %}
+    <div class="error-summary" role="alert">
+      <p>Fix {{ 'this' if errors|length == 1 else 'these' }} before saving:</p>
+      <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form class="panel panel-pad" method="post" novalidate>
+    <fieldset>
+      <legend>Identity</legend>
+      <div class="form-grid">
+        <label class="field"><span>Student ID</span>
+          {% if mode == 'new' %}
+            <input name="student_no" value="{{ data.student_no }}" placeholder="TP071940" maxlength="8" autocomplete="off" required>
+          {% else %}
+            <input value="{{ data.student_no }}" readonly>
+          {% endif %}
+          <span class="hint">TP followed by 6 digits</span>
+        </label>
+        <label class="field"><span>Date of birth</span>
+          <input name="date_of_birth" type="date" value="{{ data.date_of_birth }}" required>
+          <span class="hint">Students must be 16 to 80 years old</span>
+        </label>
+        <label class="field wide"><span>Full name</span>
+          <input name="full_name" value="{{ data.full_name }}" autocomplete="name" required>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Contact</legend>
+      <div class="form-grid">
+        <label class="field"><span>Email</span>
+          <input name="email" type="email" value="{{ data.email }}" autocomplete="email" required>
+        </label>
+        <label class="field"><span>Phone (optional)</span>
+          <input name="phone" type="tel" value="{{ data.phone }}" placeholder="0123456789" autocomplete="tel">
+          <span class="hint">Malaysian mobile number</span>
+        </label>
+        <label class="field wide"><span>Address (optional)</span>
+          <textarea name="address" rows="2" maxlength="200" autocomplete="street-address">{{ data.address }}</textarea>
+        </label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Programme</legend>
+      <div class="form-grid">
+        <label class="field"><span>Programme</span>
+          <select name="course_code" required>
+            <option value="">Choose a programme</option>
+            {% for c in courses %}
+              <option value="{{ c.code }}" {{ 'selected' if c.code == data.course_code }}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="field"><span>Intake (optional)</span>
+          <input name="intake" value="{{ data.intake }}" placeholder="2024-09">
+          <span class="hint">Year and month, e.g. 2024-09</span>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="form-actions">
+      <button type="submit">{{ 'Register student' if mode == 'new' else 'Save changes' }}</button>
+      <a class="btn btn-quiet" href="{{ url_for('students.profile', student_id=student_id) if mode == 'edit' else url_for('students.index') }}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}
